@@ -57,8 +57,8 @@ def main():
             console.print("[Empty message ignored. Please type something.]", style="dim")
             continue
 
-        session.add_user_message(user_input)
-        response = session.stream_response()
+
+        response = session.send_user_message(user_input)
 
 
         if response:

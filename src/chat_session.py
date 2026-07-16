@@ -28,20 +28,21 @@ class ChatSession:
     def set_system_prompt(self, prompt: str) -> None:
         self.messages[0] = {"role": "system", "content": prompt}
 
-    def add_user_message(self, content: str) -> None:
-        self.messages.append({"role": "user", "content": content})
 
 
 
-    def stream_response(self) -> str:
+    def send_user_message(self, content: str) -> str:
         console.print("[Assistant is typing...]", style="dim", end="\r")
         full_response = ""
         first_chunk = True
 
+        
+        pending_messages = self.messages + [{"role": "user", "content": content}]
+
         try:
             stream = self.client.chat.completions.create(
                 model=self.model,
-                messages=self.messages,
+                messages=pending_messages,
                 stream=True,
             )
 
@@ -69,8 +70,10 @@ class ChatSession:
             console.print(f"\n[Unknown error: {e}]", style="bold orange1")
             return ""
 
+        self.messages.append({"role": "user", "content": content})
         self.messages.append({"role": "assistant", "content": full_response})
         return full_response
+
 
 
 
@@ -103,10 +106,10 @@ class ChatSession:
     def save_log(self, fmt: str = "md") -> None:
         if fmt not in VALID_LOG_FORMATS:
             raise ValueError(f"Unsupported log format '{fmt}'. Expected one of {VALID_LOG_FORMATS}.")
-
+ 
         os.makedirs("logs", exist_ok=True)
         filename = f"logs/{date.today().isoformat()}.{fmt}"
-
+ 
         if fmt == "json":
             existing = []
             if os.path.exists(filename):
@@ -115,11 +118,17 @@ class ChatSession:
                         existing = json.load(f)
                     except json.JSONDecodeError:
                         existing = []
-            existing.extend(self.log_entries)
+            existing.append({
+                "session_started": datetime.now().isoformat(),
+                "system_prompt": self.messages[0]["content"],
+                "turns": self.log_entries,
+            })
             with open(filename, "w", encoding="utf-8") as f:
                 json.dump(existing, f, ensure_ascii=False, indent=2)
         else:
             with open(filename, "a", encoding="utf-8") as f:
+                f.write(f"## Session started {datetime.now().isoformat()}\n\n")
+                f.write(f"**System prompt:** {self.messages[0]['content']}\n\n---\n\n")
                 for entry in self.log_entries:
                     f.write(f"### {entry['timestamp']}\n\n")
                     f.write(f"**You:** {entry['user']}\n\n")
@@ -128,7 +137,7 @@ class ChatSession:
                         f"_Tokens used: {entry['tokens_used']} | "
                         f"Total so far: {entry['total_tokens_so_far']}_\n\n---\n\n"
                     )
-
+ 
         console.print(f"[Conversation saved to {filename}]", style="italic gold3")
 
 
