@@ -1,0 +1,54 @@
+import json
+import os
+from datetime import datetime, date
+from constants import VALID_LOG_FORMATS
+
+
+def _save_log(messages: list, log_entries: list, fmt: str = "md") -> str:
+    if fmt not in VALID_LOG_FORMATS:
+        raise ValueError(
+            f"Unsupported log format '{fmt}'. Expected one of {VALID_LOG_FORMATS}."
+        )
+
+    os.makedirs("logs", exist_ok=True)
+    filename = f"logs/{date.today().isoformat()}.{fmt}"
+
+    if fmt == "json":
+        existing = []
+        if os.path.exists(filename):
+            with open(filename, "r", encoding="utf-8") as f:
+                try:
+                    existing = json.load(f)
+                except json.JSONDecodeError:
+                    existing = []
+        existing.append(
+            {
+                "session_started": datetime.now().isoformat(),
+                "system_prompt": messages[0]["content"],
+                "turns": log_entries,
+            }
+        )
+        with open(filename, "w", encoding="utf-8") as f:
+            json.dump(existing, f, ensure_ascii=False, indent=2)
+    else:
+        with open(filename, "a", encoding="utf-8") as f:
+            f.write(f"## Session started {datetime.now().isoformat()}\n\n")
+            f.write(f"**System prompt:** {messages[0]['content']}\n\n---\n\n")
+            for entry in log_entries:
+                f.write(f"### {entry['timestamp']}\n\n")
+                f.write(f"**You:** {entry['user']}\n\n")
+                if entry.get("tool_calls"):
+                    f.write("**Tool calls:**\n\n")
+                    for tc in entry["tool_calls"]:
+                        ts = tc.get("timestamp", "")
+                        f.write(
+                            f"- `{ts}` — `{tc['name']}({tc['args']})` → `{tc['result'][:200]}`\n"
+                        )
+                    f.write("\n")
+                f.write(f"**Assistant:** {entry['assistant']}\n\n")
+                f.write(
+                    f"_Tokens used: {entry['tokens_used']} | "
+                    f"Total so far: {entry['total_tokens_so_far']}_\n\n---\n\n"
+                )
+
+    return filename
