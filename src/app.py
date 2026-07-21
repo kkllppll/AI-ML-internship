@@ -1,25 +1,16 @@
-import os
 import argparse
-from dotenv import load_dotenv
-from openai import OpenAI
 from rich.console import Console
 from rich.text import Text
 from chat_session import ChatSession
-
-
+from openai_client import get_client
+from constants import EXIT_COMMANDS
 
 console = Console()
-EXIT_COMMANDS = {"quit", "exit"}
 
 
 def main():
 
-    load_dotenv()
-    api_key = os.getenv("OPENAI_API_KEY")
-    if not api_key:
-        raise EnvironmentError("OPENAI_API_KEY not found. Please check your .env file.")
-
-    client = OpenAI(api_key=api_key)
+    client = get_client()
 
     parser = argparse.ArgumentParser(
         description="Multi-turn CLI chat with streaming, token tracking, and logging."
@@ -40,7 +31,10 @@ def main():
     if args.prompt:
         session.set_system_prompt(args.prompt.strip())
 
-    console.print("Multi-turn CLI Chat. Type 'quit' or 'exit' to end the session.", style="bold cyan")
+    console.print(
+        "Multi-turn CLI Chat. Type 'quit' or 'exit' to end the session.",
+        style="bold cyan",
+    )
     console.print()
 
     prompt_label = Text("> You: ", style="bold magenta")
@@ -54,15 +48,18 @@ def main():
             break
 
         if not user_input.strip():
-            console.print("[Empty message ignored. Please type something.]", style="dim")
+            console.print(
+                "[Empty message ignored. Please type something.]", style="dim"
+            )
             continue
 
-
         response = session.send_user_message(user_input)
-
 
         if response:
             tokens = session.count_tokens_for_last_turn()
             session.log_turn(tokens)
-            console.print(f"[Tokens used: {tokens} | Total so far: {session.total_tokens}]", style="dim")
+            console.print(
+                f"[Tokens used: {tokens} | Total so far: {session.total_tokens}]",
+                style="dim",
+            )
             console.print()

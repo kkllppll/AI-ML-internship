@@ -5,38 +5,33 @@ import os
 import tiktoken
 from rich.console import Console
 from rich.panel import Panel
-
-
+from constants import DEFAULT_SYSTEM_PROMPT, VALID_LOG_FORMATS, DEFAULT_MODEL
 
 console = Console()
-
-DEFAULT_SYSTEM_PROMPT = "You are a personal tutor."
-VALID_LOG_FORMATS = {"md", "json"}
 
 
 class ChatSession:
 
-    def __init__(self, client: OpenAI, model: str = "gpt-4o-mini",
-                 system_prompt: str = DEFAULT_SYSTEM_PROMPT):
+    def __init__(
+        self,
+        client: OpenAI,
+        model: str = DEFAULT_MODEL,
+        system_prompt: str = DEFAULT_SYSTEM_PROMPT,
+    ):
         self.client = client
         self.model = model
         self.messages = [{"role": "system", "content": system_prompt}]
         self.total_tokens = 0
         self.log_entries = []
 
-
     def set_system_prompt(self, prompt: str) -> None:
         self.messages[0] = {"role": "system", "content": prompt}
-
-
-
 
     def send_user_message(self, content: str) -> str:
         console.print("[Assistant is typing...]", style="dim", end="\r")
         full_response = ""
         first_chunk = True
 
-        
         pending_messages = self.messages + [{"role": "user", "content": content}]
 
         try:
@@ -50,7 +45,7 @@ class ChatSession:
                 delta = chunk.choices[0].delta.content
                 if delta:
                     if first_chunk:
-                        console.print(" " * 30, end="\r")  
+                        console.print(" " * 30, end="\r")
                         console.print("Assistant: ", style="bold bright_green", end="")
                         first_chunk = False
                     console.print(delta, style="bright_cyan", end="")
@@ -58,13 +53,21 @@ class ChatSession:
             console.print()
 
         except RateLimitError:
-            console.print("\n[Rate limit exceeded. Please wait a bit and try again.]", style="bold orange1")
+            console.print(
+                "\n[Rate limit exceeded. Please wait a bit and try again.]",
+                style="bold orange1",
+            )
             return ""
         except APITimeoutError:
-            console.print("\n[Request timed out. Please try again.]", style="bold orange1")
+            console.print(
+                "\n[Request timed out. Please try again.]", style="bold orange1"
+            )
             return ""
         except APIConnectionError:
-            console.print("\n[Connection problem. Please check your internet.]", style="bold orange1")
+            console.print(
+                "\n[Connection problem. Please check your internet.]",
+                style="bold orange1",
+            )
             return ""
         except Exception as e:
             console.print(f"\n[Unknown error: {e}]", style="bold orange1")
@@ -73,9 +76,6 @@ class ChatSession:
         self.messages.append({"role": "user", "content": content})
         self.messages.append({"role": "assistant", "content": full_response})
         return full_response
-
-
-
 
     def count_tokens_for_last_turn(self) -> int:
         encoding = (
@@ -89,9 +89,6 @@ class ChatSession:
         self.total_tokens += tokens
         return tokens
 
-
-
-
     def log_turn(self, tokens_used: int) -> None:
         entry = {
             "timestamp": datetime.now().isoformat(),
@@ -102,14 +99,15 @@ class ChatSession:
         }
         self.log_entries.append(entry)
 
-
     def save_log(self, fmt: str = "md") -> None:
         if fmt not in VALID_LOG_FORMATS:
-            raise ValueError(f"Unsupported log format '{fmt}'. Expected one of {VALID_LOG_FORMATS}.")
- 
+            raise ValueError(
+                f"Unsupported log format '{fmt}'. Expected one of {VALID_LOG_FORMATS}."
+            )
+
         os.makedirs("logs", exist_ok=True)
         filename = f"logs/{date.today().isoformat()}.{fmt}"
- 
+
         if fmt == "json":
             existing = []
             if os.path.exists(filename):
@@ -118,11 +116,13 @@ class ChatSession:
                         existing = json.load(f)
                     except json.JSONDecodeError:
                         existing = []
-            existing.append({
-                "session_started": datetime.now().isoformat(),
-                "system_prompt": self.messages[0]["content"],
-                "turns": self.log_entries,
-            })
+            existing.append(
+                {
+                    "session_started": datetime.now().isoformat(),
+                    "system_prompt": self.messages[0]["content"],
+                    "turns": self.log_entries,
+                }
+            )
             with open(filename, "w", encoding="utf-8") as f:
                 json.dump(existing, f, ensure_ascii=False, indent=2)
         else:
@@ -137,11 +137,8 @@ class ChatSession:
                         f"_Tokens used: {entry['tokens_used']} | "
                         f"Total so far: {entry['total_tokens_so_far']}_\n\n---\n\n"
                     )
- 
+
         console.print(f"[Conversation saved to {filename}]", style="italic gold3")
-
-
-
 
     def print_summary(self) -> None:
         lines = [
