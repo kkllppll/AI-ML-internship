@@ -13,7 +13,7 @@ def main():
     client = get_client()
 
     parser = argparse.ArgumentParser(
-        description="Multi-turn CLI chat with streaming, token tracking, and logging."
+        description="Multi-turn CLI chat with tool/function calling, token tracking, and logging."
     )
 
     parser.add_argument(
@@ -39,27 +39,31 @@ def main():
 
     prompt_label = Text("> You: ", style="bold magenta")
 
-    while True:
-        user_input = console.input(prompt_label)
+    try:
+        while True:
+            user_input = console.input(prompt_label)
 
-        if user_input.strip().lower() in EXIT_COMMANDS:
-            session.save_log(fmt="md")
-            session.print_summary()
-            break
+            if user_input.strip().lower() in EXIT_COMMANDS:
+                break
 
-        if not user_input.strip():
-            console.print(
-                "[Empty message ignored. Please type something.]", style="dim"
-            )
-            continue
+            if not user_input.strip():
+                console.print(
+                    "[Empty message ignored. Please type something.]", style="dim"
+                )
+                continue
 
-        response = session.send_user_message(user_input)
+            response = session.send_user_message(user_input)
 
-        if response:
-            tokens = session.count_tokens_for_last_turn()
-            session.log_turn(tokens)
-            console.print(
-                f"[Tokens used: {tokens} | Total so far: {session.total_tokens}]",
-                style="dim",
-            )
-            console.print()
+            if response:
+                tokens = session.count_tokens_for_last_turn()
+                session.log_turn(tokens)
+                console.print(
+                    f"[Tokens used: {tokens} | Total so far: {session.total_tokens}]",
+                    style="dim",
+                )
+                console.print()
+    except KeyboardInterrupt:
+        console.print("\n[Interrupted — saving log before exit.]", style="dim")
+    finally:
+        session.save_log(fmt="md")
+        session.print_summary()
