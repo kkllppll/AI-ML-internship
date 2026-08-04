@@ -45,7 +45,7 @@ to `logs/{today's date}.md` and a session summary is printed.
 3. A single user message can trigger **multiple tool calls in the same
    turn** (e.g. "calculate 7 * 8 and explain gravity" calls both
    `calculate` and `explain`).
-4. A safety limit (`MAX_TOOL_HOPS = 5`) prevents infinite tool-call loops.
+4. A safety limit (`MAX_TOOL_CALL_ITERATIONS = 5`) prevents infinite tool-call loops.
 5. `stream=False` is used deliberately: streaming tool-call arguments means
    reassembling partial JSON from chunks, which adds complexity with no
    real benefit for this use case.

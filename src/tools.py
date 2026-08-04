@@ -1,7 +1,9 @@
 import ast
+from typing import Union
 import operator
 import wikipediaapi
 from openai import OpenAI
+from constants import DEFAULT_MODEL
 
 _ALLOWED_OPS = {
     ast.Add: operator.add,
@@ -19,7 +21,7 @@ _wiki_client = wikipediaapi.Wikipedia(
 )
 
 
-def _safe_eval(node):
+def _safe_eval(node: ast.AST) -> Union[int, float]:
     if isinstance(node, ast.Constant):
         if isinstance(node.value, (int, float)):
             return node.value
@@ -49,11 +51,10 @@ def calculate(expr: str) -> str:
         return f"Error evaluating expression: {e}"
 
 
-def explain(topic: str, client: OpenAI = None) -> str:
+def explain(topic: str, client: OpenAI) -> str:
     try:
-        client = client or OpenAI()
         resp = client.chat.completions.create(
-            model="gpt-4o",
+            model=DEFAULT_MODEL,
             messages=[
                 {
                     "role": "user",
@@ -66,15 +67,14 @@ def explain(topic: str, client: OpenAI = None) -> str:
         return f"Error generating explanation: {e}"
 
 
-def generate_quiz(theme: str, difficulty: str = "medium", client: OpenAI = None) -> str:
+def generate_quiz(theme: str, client: OpenAI, difficulty: str = "medium") -> str:
     try:
-        client = client or OpenAI()
         prompt = (
             f"Create a 3-question quiz about '{theme}' at {difficulty} difficulty. "
             "Number the questions. Do not include answers."
         )
         resp = client.chat.completions.create(
-            model="gpt-4o",
+            model=DEFAULT_MODEL,
             messages=[{"role": "user", "content": prompt}],
         )
         return resp.choices[0].message.content
