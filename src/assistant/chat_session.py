@@ -4,13 +4,13 @@ import json
 import tiktoken
 from rich.console import Console
 from rich.panel import Panel
-from constants import (
+from config.constants import (
     DEFAULT_SYSTEM_PROMPT,
     DEFAULT_MODEL,
     MAX_TOOL_CALL_ITERATIONS,
 )
-from tools import AVAILABLE_FUNCTIONS, _CLIENT_AWARE_FUNCTIONS, TOOLS_SCHEMA
-from logging_utils import _save_log
+from assistant.tools import AVAILABLE_FUNCTIONS, _CLIENT_AWARE_FUNCTIONS, TOOLS_SCHEMA
+from utils.logging_utils import _save_log
 
 console = Console()
 

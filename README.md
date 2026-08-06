@@ -6,6 +6,17 @@ registered Python tools (math solver, topic explainer, quiz generator,
 Wikipedia lookup, and a simulated reference lookup) — the assistant chooses
 this automatically per message, no manual mode switch required.
 
+
+# Semantic Search CLI (RAG) — Local Knowledge Base Assistant
+
+A CLI-based semantic search assistant using GPT-4o-mini and OpenAI
+embeddings. It retrieves the most relevant passages from a local document
+collection and uses the model to synthesize a grounded, source-cited
+answer — a small end-to-end RAG (retrieval-augmented generation) pipeline.
+
+
+
+
 ## Setup
 
 1. Install dependencies:
@@ -19,6 +30,13 @@ this automatically per message, no manual mode switch required.
    ```
    (See `.env.example` for the expected format.)
 
+3. Place your knowledge base (`.md` or `.txt` files) in the `data/`
+   directory. Six example files on software-engineering topics (SOLID
+   principles, dependency injection, design patterns, Git workflow, REST
+   APIs, testing) are included.
+
+
+
 ## Usage
 
 Run with the default system prompt ("You are a personal tutor."):
@@ -30,6 +48,18 @@ Run with a custom system prompt:
 ```bash
 python src/main.py -prompt "You are a math tutor. Explain concepts, ask follow-up questions, and check understanding."
 ```
+
+
+Run with a custom corpus path:
+```bash
+python src/main.py --corpus path/to/your/docs
+```
+
+Enable Study Mode (asks a follow-up quiz question after each answer):
+```bash
+python src/main.py --study
+```
+
 
 Type `quit` or `exit` to end the session. On exit, the conversation is saved
 to `logs/{today's date}.md` and a session summary is printed.
@@ -96,10 +126,57 @@ same day) and read-modify-write for `.json` (one array entry per session).
 
 
 
+## How it works
+
+1. On startup, all `.md`/`.txt` files in the corpus directory are split
+   into ~250-word chunks at sentence boundaries (`corpus.py`), embedded via
+   OpenAI's `text-embedding-3-small` (`embeddings.py`), and stored in a
+   local FAISS index (`vector_store.py`).
+2. A `manifest.json` fingerprint (filename + modified time for every
+   corpus file) is saved alongside the index. On the next run, if the
+   fingerprint still matches the corpus directory, the existing index is
+   loaded directly instead of being rebuilt — re-indexing only happens
+   when the corpus actually changes.
+3. Each user query is embedded and compared against the index using
+   cosine similarity (via normalized inner product) to find the top-N most
+   relevant chunks.
+4. The top matches are concatenated into a context block and sent to GPT
+   with an instruction to answer **only** from that context and cite which
+   source number(s) it used.
+5. In Study Mode, a second GPT call generates one follow-up quiz question
+   based on the same retrieved context.
+
+## Storage — how the vector index is persisted
+
+Everything lives under `storage/`, as three files that work together:
+
+ File - Contains - Notes 
+
+ `index.faiss` - The embedding vectors, in FAISS's binary format - Positions map 1:1 to positions in `metadata.json` 
+ `metadata.json` - `{id, title, text}` for each chunk, same order as the vectors - Translates a FAISS match (a vector position) back into readable text 
+ `manifest.json` - `{filename: last_modified_time}` for every corpus file at last index time - Used only to decide whether re-indexing is needed 
+
+`index.faiss` and `metadata.json` are always written and read together
+(`VectorStore.save` / `VectorStore.load`), since a mismatch between them
+would silently return the wrong text for a matched vector.
+
+### Example prompts to try
+
+What is the Single Responsibility Principle?
+How does dependency injection relate to the Dependency Inversion Principle?
+What's the difference between a mock and a stub?
+When should I use `--force-with-lease` instead of `--force`?
+What does REST stand for and what does idempotent mean?
+
+
+
 ## Error handling
 
 The app handles the following failure cases gracefully, without crashing:
 - Missing `OPENAI_API_KEY` (checked at startup)
+- Non-existent or invalid `--corpus` path (checked before indexing)
+- Empty corpus directory (no supported files found)
+- Empty/whitespace-only documents (skipped during chunking)
 - Rate limiting (`429`)
 - Request timeouts
 - Connection failures
@@ -112,17 +189,33 @@ The app handles the following failure cases gracefully, without crashing:
 
 ## Project structure
 
+
 ```
 .
 ├── src/
-│ ├── app.py             # CLI application logic
-│ ├── chat_session.py    # ChatSession class
-│ ├──main.py            # Application entry point
-│ ├──logging_utils.py    # Log persistence (md / json)
-│ └──tools.py            # Tool functions and their schemas for the model
-├── logs/                # Generated conversation logs (.md / .json)
+│   ├── assistant/               # task2
+│   ├── app.py                # CLI application logic
+│   ├── main.py                # Application entry point
+│   ├── clients/
+│   │   └── openai_client.py   # OpenAI client initialization
+│   ├── config/
+│   │   └── constants.py       # Shared constants
+│   ├── rag/
+│   │   ├── corpus.py          # Loading + chunking
+│   │   ├── embeddings.py      # Embedding calls
+│   │   ├── vector_store.py    # FAISS vector store abstraction
+│   │   └── search_session.py  # RAG orchestration
+│   └── utils/
+│       └── logging_utils.py   # Log persistence (md / json)
+├── data/                       # Knowledge base source files (.md / .txt)
+├── storage/                    # Persisted index (index.faiss, metadata.json, manifest.json)
+├── logs/                       # Generated search session logs (.md / .json)
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
 └── README.md
 ```
+
+
+
+

@@ -3,7 +3,7 @@ from typing import Union
 import operator
 import wikipediaapi
 from openai import OpenAI
-from constants import DEFAULT_MODEL
+from config.constants import DEFAULT_MODEL
 
 _ALLOWED_OPS = {
     ast.Add: operator.add,
