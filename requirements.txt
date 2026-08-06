@@ -3,3 +3,5 @@ python-dotenv>=1.0.0
 tiktoken>=0.7.0
 rich>=13.7.0
 Wikipedia-API>=0.15.0
+faiss-cpu>=1.15.0
+numpy>=2.5.1

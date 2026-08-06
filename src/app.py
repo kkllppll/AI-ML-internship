@@ -1,40 +1,57 @@
 import argparse
+from pathlib import Path
 from rich.console import Console
 from rich.text import Text
-from chat_session import ChatSession
-from openai_client import get_client
-from constants import EXIT_COMMANDS
+from clients.openai_client import get_client
+from config.constants import EXIT_COMMANDS, CORPUS_PATH
+from rag.search_session import SearchSession
 
 console = Console()
 
 
 def main():
 
-    client = get_client()
-
     parser = argparse.ArgumentParser(
-        description="Multi-turn CLI chat with tool/function calling, token tracking, and logging."
+        description="CLI-based semantic search assistant (RAG) over a local knowledge base."
     )
 
     parser.add_argument(
-        "-prompt",
+        "--corpus",
         type=str,
-        default=None,
-        help="Custom system prompt to override the default assistant behavior.",
+        default=CORPUS_PATH,
+        help="Path to the knowledge base file.",
     )
+    parser.add_argument(
+        "--study",
+        action="store_true",
+        help="Enable Study Mode — ask a follow-up quiz question after each answer.",
+    )
+
     args = parser.parse_args()
 
-    if args.prompt is not None and not args.prompt.strip():
-        raise ValueError("System prompt cannot be empty or contain only whitespace.")
+    if not Path(args.corpus).is_dir():
+        console.print(
+            f"[Error: corpus path '{args.corpus}' does not exist or is not a directory]",
+            style="bold red",
+        )
+        return
 
-    session = ChatSession(client)
-    if args.prompt:
-        session.set_system_prompt(args.prompt.strip())
+    client = get_client()
+
+    console.print("[Indexing corpus...]", style="dim")
+    try:
+        session = SearchSession(client, args.corpus, study_mode=args.study)
+    except ValueError as e:
+        console.print(f"[Error: {e}]", style="bold red")
+        return
+    console.print(f"[Indexed {len(session.store)} passages.]", style="dim")
 
     console.print(
-        "Multi-turn CLI Chat. Type 'quit' or 'exit' to end the session.",
+        "Semantic Search CLI. Type 'quit' or 'exit' to end.",
         style="bold cyan",
     )
+    if args.study:
+        console.print("[Study Mode enabled]", style="italic magenta")
     console.print()
 
     prompt_label = Text("> You: ", style="bold magenta")
@@ -47,23 +64,32 @@ def main():
                 break
 
             if not user_input.strip():
-                console.print(
-                    "[Empty message ignored. Please type something.]", style="dim"
-                )
+                console.print("[Empty query ignored.]", style="dim")
                 continue
 
-            response = session.send_user_message(user_input)
+            matches, answer, follow_up = session.query(user_input)
 
-            if response:
-                tokens = session.count_tokens_for_last_turn()
-                session.log_turn(tokens)
+            console.print("-> Top matches:", style="bold yellow")
+            for i, m in enumerate(matches, start=1):
                 console.print(
-                    f"[Tokens used: {tokens} | Total so far: {session.total_tokens}]",
+                    f"  [{i}] ({m.score:.3f}) {m.title}: {m.text[:80]}...",
                     style="dim",
                 )
+
+            console.print()
+            console.print("Assistant: ", style="bold bright_green", end="")
+            console.print(answer, style="bright_cyan")
+            console.print()
+
+            if follow_up:
+                console.print(
+                    "Study Mode — quick check: ", style="bold magenta", end=""
+                )
+                console.print(follow_up, style="italic")
                 console.print()
     except KeyboardInterrupt:
-        console.print("\n[Interrupted — saving log before exit.]", style="dim")
+        console.print("\n[Interrupted.]", style="dim")
     finally:
-        session.save_log(fmt="md")
-        session.print_summary()
+        if session.log_entries:
+            filename = session.save_log(fmt="md")
+            console.print(f"[Search session saved to {filename}]", style="italic gold3")
