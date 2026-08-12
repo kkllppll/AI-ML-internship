@@ -93,3 +93,17 @@ def save_search_log(log_entries: list, fmt: str = "md") -> str:
                 f.write("---\n\n")
 
     return filename
+
+
+# logging utility for audio transcription + summary sessions
+def save_audio_log(file_path: str, transcript: str, summary: str, mode: str) -> str:
+    os.makedirs("logs", exist_ok=True)
+    filename = f"logs/audio_{date.today().isoformat()}.md"
+
+    with open(filename, "a", encoding="utf-8") as f:
+        f.write(f"## {datetime.now().isoformat()} — {file_path}\n\n")
+        f.write(f"**Mode:** {mode}\n\n")
+        f.write(f"**Transcript:**\n\n{transcript}\n\n")
+        f.write(f"**Summary:**\n\n{summary}\n\n---\n\n")
+
+    return filename
