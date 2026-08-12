@@ -73,6 +73,9 @@ class VectorStore:
                 return meta
         return None
 
+    def has_title_prefix(self, prefix: str) -> bool:
+        return any(meta["title"].startswith(prefix) for meta in self._metadata)
+
     def __len__(self) -> int:
         return self.index.ntotal
 

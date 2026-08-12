@@ -22,3 +22,17 @@ RAG_SYSTEM_PROMPT = (
     "Answer ONLY using the provided context. "
     "If the answer cannot be found in the context, say so instead of making it up."
 )
+
+
+WHISPER_MODEL = "whisper-1"
+SUPPORTED_AUDIO_EXTENSIONS = {".mp3", ".wav", ".m4a"}
+MAX_AUDIO_FILE_SIZE_MB = 25
+
+SUMMARY_MODES = {"summary", "extract_keywords", "generate_title", "qna"}
+DEFAULT_SUMMARY_MODE = "summary"
+
+SUMMARY_SYSTEM_PROMPT = (
+    "You are a helpful assistant that summarizes spoken-word transcripts "
+    "clearly and concisely, preserving the key ideas without adding "
+    "information that wasn't in the transcript."
+)

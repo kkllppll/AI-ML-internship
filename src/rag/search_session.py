@@ -10,7 +10,7 @@ from config.constants import (
     METADATA_FILE,
     MANIFEST_FILE,
 )
-from rag.corpus import load_documents, corpus_signature
+from rag.corpus import chunk_text, load_documents, corpus_signature
 from rag.embeddings import get_embedding, get_embeddings_batch
 from rag.vector_store import VectorStore, SearchResult
 from utils.logging_utils import save_search_log
@@ -59,6 +59,10 @@ class SearchSession:
         embeddings = get_embeddings_batch(texts, self.client)
 
         self.store = VectorStore(dim=len(embeddings[0]))
+        items = [
+            (p.id, p.title, p.text, emb) for p, emb in zip(passages, embeddings)
+        ]
+        self.store.add_many(items)
 
     def query(
         self, question: str, top_n: int = TOP_N_MATCHES
@@ -116,6 +120,27 @@ class SearchSession:
             ],
         )
         return response.choices[0].message.content
+
+    def index_transcript(self, transcript: str, source_label: str) -> None:
+        if self._is_already_indexed(source_label):
+            return
+
+        chunks = chunk_text(transcript)
+        if not chunks:
+            return
+
+        embeddings = get_embeddings_batch(chunks, self.client)
+
+        next_id = len(self.store)
+        items = [
+            (next_id + i, f"{source_label} (chunk {i + 1})", chunk, emb)
+            for i, (chunk, emb) in enumerate(zip(chunks, embeddings))
+        ]
+        self.store.add_many(items)
+        self.store.save(FAISS_INDEX, METADATA_FILE)
+
+    def _is_already_indexed(self, source_label: str) -> bool:
+            return self.store.has_title_prefix(f"{source_label} (chunk")
 
     def save_log(self, fmt: str = "md") -> str:
         return save_search_log(self.log_entries, fmt)
