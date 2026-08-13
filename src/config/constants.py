@@ -1,4 +1,12 @@
-DEFAULT_SYSTEM_PROMPT = "You are a personal tutor."
+DEFAULT_SYSTEM_PROMPT = (
+    "You are a helpful personal study assistant. You have access to the "
+    "user's personal knowledge base via the semantic_search tool — use it "
+    "whenever the user asks about something they might have told you or "
+    "added earlier. Use summarize_session when asked to summarize the "
+    "conversation so far."
+)
+
+
 VALID_LOG_FORMATS = {"md", "json"}
 DEFAULT_MODEL = "gpt-4o-mini"
 EXIT_COMMANDS = {"quit", "exit"}
@@ -16,6 +24,13 @@ STORAGE_DIR = "storage"
 FAISS_INDEX = f"{STORAGE_DIR}/index.faiss"
 METADATA_FILE = f"{STORAGE_DIR}/metadata.json"
 MANIFEST_FILE = f"{STORAGE_DIR}/manifest.json"
+
+KB_INDEX_PATH = f"{STORAGE_DIR}/kb_index.faiss"
+KB_METADATA_PATH = f"{STORAGE_DIR}/kb_metadata.json"
+
+SESSIONS_DIR = "sessions"
+LOGS_DIR = "logs"
+
 
 RAG_SYSTEM_PROMPT = (
     "You are a helpful study assistant. "
@@ -36,3 +51,10 @@ SUMMARY_SYSTEM_PROMPT = (
     "clearly and concisely, preserving the key ideas without adding "
     "information that wasn't in the transcript."
 )
+
+
+PERSONAS_DIR = "data/personas"
+
+ELEVENLABS_DEFAULT_VOICE_ID = "21m00Tcm4TlvDq8ikWAM"
+EMBEDDING_DIM = 1536
+

@@ -1,7 +1,9 @@
 import json
 import os
 from datetime import datetime, date
-from config.constants import VALID_LOG_FORMATS
+from config.constants import VALID_LOG_FORMATS, LOGS_DIR
+
+
 
 
 # logging utility for chat sessions
@@ -107,3 +109,10 @@ def save_audio_log(file_path: str, transcript: str, summary: str, mode: str) -> 
         f.write(f"**Summary:**\n\n{summary}\n\n---\n\n")
 
     return filename
+
+
+def log_kb_addition(source: str, text: str) -> None:
+    os.makedirs(LOGS_DIR, exist_ok=True)
+    filename = f"{LOGS_DIR}/kb_{date.today().isoformat()}.md"
+    with open(filename, "a", encoding="utf-8") as f:
+        f.write(f"## {datetime.now().isoformat()} — {source}\n\n{text}\n\n---\n\n")

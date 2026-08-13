@@ -5,14 +5,12 @@ from config.constants import EMBEDDING_MODEL
 def get_embedding(
     text: str, client: OpenAI, model: str = EMBEDDING_MODEL
 ) -> list[float]:
-
     return get_embeddings_batch([text], client, model)[0]
 
 
 def get_embeddings_batch(
     texts: list[str], client: OpenAI, model: str = EMBEDDING_MODEL
 ) -> list[list[float]]:
-
     if not texts:
         return []
     try:
