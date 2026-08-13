@@ -218,4 +218,51 @@ The app handles the following failure cases gracefully, without crashing:
 
 
 
+---
 
+# Task 4 — Audio Transcription & Summarization
+
+Extends the RAG pipeline with voice input. Type `file: <path>` (or
+`file: a.mp3; b.mp3` for multiple) inside the Task 3 CLI to transcribe
+an audio file via Whisper (`whisper-1`) and summarize it with GPT.
+
+```bash
+python src/main.py --mode extract_keywords   # summary | extract_keywords | generate_title | qna
+python src/main.py --timestamps               # show [MM:SS] segment timestamps
+```
+
+The transcript is chunked and added to the same FAISS index as the text
+corpus, so voice notes become searchable alongside written documents.
+Transcript + summary are logged to `logs/audio_{date}.md`.
+
+---
+
+# Task 5 — Capstone: Modular RAG Agent with Voice, Search & Summarization
+
+Combines Tasks 1–4 into one CLI agent: real memory, **streaming +
+simultaneous tool calling**, a growable knowledge base (text or voice),
+session save/load, personas, and optional TTS.
+
+```bash
+python src/main.py -model gpt-4o -persona data/personas/funny.md --voice
+```
+
+| Command | Description |
+|---|---|
+| `/update_kb_text` | Add a fact by typing it |
+| `/update_kb_voice [path]` | Add a fact from audio — inline path or interactive prompt |
+| `/search <query>` / `/summarize_session` | Routed through GPT function calling, not called directly |
+| `/change_prompt <text\|file>` | Change system prompt / persona |
+| `/save_session <name>` / `/load_session <name>` | Persist and restore full conversation memory |
+| `/retry` / `/retry_last` | Resend last message |
+
+**Streaming + tools**: OpenAI sends tool calls as fragmented deltas during
+streaming (name and JSON arguments arrive in pieces across chunks).
+`AgentSession._consume_stream()` accumulates these into the same shape a
+non-streaming response has, so the tool-execution logic stays identical
+to Task 2 — no duplication.
+
+
+`assistant/`, `rag/search_session.py`, and `audio/summarization.py` from
+earlier tasks are intentionally left unused by Task 5's entrypoint
+(`app.py`), kept in case later tasks build on them.

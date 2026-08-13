@@ -73,31 +73,26 @@ class VectorStore:
                 return meta
         return None
 
-    def has_title_prefix(self, prefix: str) -> bool:
-        return any(meta["title"].startswith(prefix) for meta in self._metadata)
-
     def __len__(self) -> int:
         return self.index.ntotal
 
     def save(self, index_path: str, metadata_path: str) -> None:
+        Path(index_path).parent.mkdir(parents=True, exist_ok=True)
         faiss.write_index(self.index, index_path)
-
         with open(metadata_path, "w", encoding="utf-8") as f:
-            json.dump(self._metadata, f, indent=2)
+            json.dump(self._metadata, f, indent=2, ensure_ascii=False)
 
     @classmethod
-    def load(
-        cls,
-        index_path: str,
-        metadata_path: str,
-    ) -> "VectorStore":
-
+    def load(cls, index_path: str, metadata_path: str) -> "VectorStore":
         index = faiss.read_index(index_path)
-
         store = cls(index.d)
         store.index = index
-
         with open(metadata_path, encoding="utf-8") as f:
             store._metadata = json.load(f)
-
         return store
+
+    @classmethod
+    def load_or_empty(cls, index_path: str, metadata_path: str, dim: int) -> "VectorStore":
+        if Path(index_path).exists() and Path(metadata_path).exists():
+            return cls.load(index_path, metadata_path)
+        return cls(dim=dim)
